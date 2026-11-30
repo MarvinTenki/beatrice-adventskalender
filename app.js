@@ -1,5 +1,6 @@
-import { ICONS, DECOR } from './icons.js?v=7';
-import { audio, sfx } from './audio.js?v=7';
+import { ICONS, DECOR } from './icons.js?v=9';
+import { audio, sfx } from './audio.js?v=9';
+import { smashScene } from './smash.js?v=9';
 
 const YEAR = 2026, MONTH = 11; // Dezember
 const ORDER = [7, 15, 2, 21, 11, 4, 18, 9, 24, 13, 1, 20, 5, 16, 10, 23, 3, 12, 19, 8, 22, 14, 6, 17];
@@ -427,8 +428,6 @@ function cardHtml(day, d) {
   return `<article class="card ${d.type}">${parts.join('')}</article>`;
 }
 
-const bowSvg = `<svg class="bow" viewBox="0 0 70 34" aria-hidden="true"><path d="M35 17C26 2 6 2 9 14c2 8 26 3 26 3zM35 17c9-15 29-15 26-3-2 8-26 3-26 3z" fill="none" stroke="currentColor" stroke-width="5"/><circle cx="35" cy="17" r="5" fill="currentColor"/></svg>`;
-
 function showDoor(day, animate) {
   const d = doors[day];
   if (!d) return;
@@ -441,9 +440,6 @@ function showDoor(day, animate) {
     <button class="close-x" aria-label="Schließen" data-close data-sfx="1">×</button>
     <div class="stage ${animate ? 'anim' : ''}">
       ${cardHtml(day, d)}
-      ${animate ? `<button class="leaf ${d.type === 'gold' ? 'gold' : ''}" data-sfx="1" aria-label="Türchen ${day} aufmachen">
-        <span class="ribbon"></span><span class="ribbon-h"></span><span class="bowwrap">${bowSvg}</span>
-        <span class="n">${day}</span><span class="knob"></span><span class="hint">Zum Öffnen tippen</span></button>` : ''}
     </div>`;
   document.body.appendChild(ov);
   document.body.style.overflow = 'hidden';
@@ -470,24 +466,28 @@ function showDoor(day, animate) {
   });
 
   if (!animate) return;
-  const stage = ov.querySelector('.stage'), leaf = ov.querySelector('.leaf');
-  leaf.focus({ preventScroll: true });
-  leaf.addEventListener('click', () => {
-    if (stage.classList.contains('swing')) return;
-    stage.classList.add('swing');
-    sfx.open();
-    const before = Math.floor(opened.size / 6);
-    opened.add(day); saveOpened(); renderGrid();
-    const levelUp = Math.floor(opened.size / 6) > before;
-    setTimeout(() => {
-      const r = stage.getBoundingClientRect();
-      burst(r.left + r.width / 2, r.top + 90);
-    }, reduced ? 0 : 380);
-    setTimeout(() => stage.classList.add('revealed'), reduced ? 0 : 520);
-    setTimeout(() => { moodlet(d); sfx.mood(); }, reduced ? 200 : 1300);
-    if (levelUp) setTimeout(() => sfx.levelUp(), reduced ? 400 : 5500);
-    if (levelUp) setTimeout(() => toast(opened.size === 24 ? 'Bestrebung abgeschlossen: Adventsmeisterin!' : `Bestrebung: Stufe ${Math.floor(opened.size / 6) + 1} freigeschaltet!`), reduced ? 400 : 5600);
-  }, { once: true });
+  // Weihnachtskugel zerschlagen, dann öffnet sich das Türchen
+  const stage = ov.querySelector('.stage');
+  ov.classList.add('smashing');
+  let levelUp = false;
+  smashScene(ov, {
+    day, type: d.type, sfx, burst, sparkle, reduced,
+    onBreak() {
+      const before = Math.floor(opened.size / 6);
+      opened.add(day); saveOpened(); renderGrid();
+      levelUp = Math.floor(opened.size / 6) > before;
+    },
+    onDone() {
+      if (!ov.isConnected) return;
+      ov.classList.remove('smashing');
+      ov.scrollTop = 0;
+      stage.classList.add('revealed');
+      sfx.open();
+      setTimeout(() => { if (ov.isConnected) { moodlet(d); sfx.mood(); } }, reduced ? 200 : 900);
+      if (levelUp) setTimeout(() => sfx.levelUp(), reduced ? 400 : 5000);
+      if (levelUp) setTimeout(() => toast(opened.size === 24 ? 'Bestrebung abgeschlossen: Adventsmeisterin!' : `Bestrebung: Stufe ${Math.floor(opened.size / 6) + 1} freigeschaltet!`), reduced ? 400 : 5100);
+    }
+  });
 }
 
 function lightbox(src, cap) {

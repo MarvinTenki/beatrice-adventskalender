@@ -108,7 +108,7 @@ function init() {
   const verb = ctx.createConvolver(); verb.buffer = ir;
   verbSend = ctx.createGain(); verbSend.gain.value = 0.32;
   verbSend.connect(verb).connect(master);
-  noise = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
+  noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const nd = noise.getChannelData(0);
   for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
 }
@@ -144,8 +144,25 @@ function shaker(t, vol = 0.035, bus = musicBus, decay = 0.07) {
   const s = ctx.createBufferSource(); s.buffer = noise;
   const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7000;
   const g = ctx.createGain(); env(g, t, vol, decay, 0.002);
-  s.connect(hp).connect(g).connect(bus); s.start(t, Math.random() * 0.3); s.stop(t + decay + 0.05);
+  s.connect(hp).connect(g).connect(bus); s.start(t, Math.random() * 1.5); s.stop(t + decay + 0.05);
   if (bus === musicBus) musicNodes.push({ o: s, end: t + decay + 0.05 });
+}
+
+
+// gefiltertes Rauschen für Schlag-, Knack- und Splitter-Geräusche
+function hiss(t, { type = 'highpass', freq = 3000, q = 0.7, peak = 0.2, decay = 0.08, attack = 0.002, sweepTo, verb = false } = {}) {
+  const s = ctx.createBufferSource(); s.buffer = noise;
+  const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
+  if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + attack + decay);
+  const g = ctx.createGain(); env(g, t, peak, decay, attack);
+  s.connect(f).connect(g).connect(sfxBus);
+  if (verb) g.connect(verbSend);
+  s.start(t, Math.random() * 1.4); s.stop(t + attack + decay + 0.05);
+}
+// Glas: unharmonische Teiltöne wie bei einer dünnen Christbaumkugel
+function glass(f, t, peak = 0.05, decay = 0.3) {
+  [[1, 1, 1], [2.76, 0.55, 0.7], [5.4, 0.3, 0.45], [8.93, 0.15, 0.3]].forEach(([m, v, d]) =>
+    tone(f * m, t, { peak: peak * v, decay: decay * d, attack: 0.002 }));
 }
 
 // ---------- Musik-Planer ----------
@@ -209,7 +226,39 @@ export const sfx = {
   },
   copy() { if (!ok()) return; const t = now(); musicBox(NOTE('E7'), t, 0.2, sfxBus, 0.12); musicBox(NOTE('B6'), t + 0.08, 0.4, sfxBus, 0.12); shaker(t, 0.06, sfxBus, 0.15); },
   close() { if (!ok()) return; const t = now(); tone(660, t, { peak: 0.07, decay: 0.12, glideTo: 440, verb: false }); },
-  success() { if (!ok()) return; const t = now(); ['G5', 'C6', 'E6', 'G6'].forEach((n, i) => musicBox(NOTE(n), t + i * 0.09, 0.5, sfxBus, 0.14)); }
+  success() { if (!ok()) return; const t = now(); ['G5', 'C6', 'E6', 'G6'].forEach((n, i) => musicBox(NOTE(n), t + i * 0.09, 0.5, sfxBus, 0.14)); },
+  // Hammer aufheben: Schwung nach oben, Holz und ein kleines Metall-Klingen
+  grab() {
+    if (!ok()) return; const t = now();
+    hiss(t, { type: 'bandpass', freq: 420, sweepTo: 2600, q: 1.3, peak: 0.13, decay: 0.24, attack: 0.07 });
+    tone(190, t + 0.24, { type: 'triangle', peak: 0.13, decay: 0.08, verb: false });
+    tone(1860, t + 0.25, { peak: 0.05, decay: 0.3 }); tone(2790, t + 0.25, { peak: 0.03, decay: 0.2 }); tone(4170, t + 0.26, { peak: 0.015, decay: 0.12 });
+  },
+  // Ausholen
+  swing() { if (!ok()) return; const t = now(); hiss(t + 0.08, { type: 'bandpass', freq: 700, sweepTo: 3400, q: 1.1, peak: 0.09, decay: 0.12, attack: 0.05 }); },
+  // Schlag auf die Kugel – wird mit jedem Schlag splittriger
+  hit(n = 1) {
+    if (!ok()) return; const t = now();
+    tone(160, t, { peak: 0.32, decay: 0.16, glideTo: 55, verb: false, attack: 0.002 });
+    hiss(t, { type: 'lowpass', freq: 900, peak: 0.12, decay: 0.06 });
+    glass(1650 + n * 85 + Math.random() * 60, t, 0.055, 0.38);
+    hiss(t + 0.004, { type: 'highpass', freq: 3600, peak: 0.12 + n * 0.025, decay: 0.045 });
+    for (let i = 0; i < n + 1; i++) hiss(t + 0.02 + i * 0.016 + Math.random() * 0.01, { type: 'bandpass', freq: 2400 + Math.random() * 4200, q: 3, peak: 0.06 + n * 0.008, decay: 0.022 });
+    for (let i = 0; i < Math.max(0, n - 2) * 2; i++) glass(3000 + Math.random() * 3500, t + 0.05 + Math.random() * 0.3, 0.02, 0.1 + Math.random() * 0.1);
+  },
+  // Kugel zerplatzt: Knall, Glasregen, Klirren
+  shatter() {
+    if (!ok()) return; const t = now();
+    tone(120, t, { peak: 0.36, decay: 0.45, glideTo: 40, verb: false, attack: 0.002 });
+    hiss(t, { type: 'highpass', freq: 1700, peak: 0.3, decay: 0.32, verb: true });
+    hiss(t, { type: 'bandpass', freq: 5200, q: 0.8, peak: 0.2, decay: 0.6, verb: true });
+    glass(1900, t, 0.07, 0.5);
+    for (let i = 0; i < 30; i++) {
+      const at = t + 0.02 + Math.pow(Math.random(), 1.7) * 1.15;
+      glass(2200 + Math.random() * 5200, at, 0.018 + Math.random() * 0.03, 0.06 + Math.random() * 0.22);
+      if (i % 3 === 0) hiss(at, { type: 'bandpass', freq: 3000 + Math.random() * 5000, q: 2.5, peak: 0.05, decay: 0.03 });
+    }
+  }
 };
 
 export const audio = {
