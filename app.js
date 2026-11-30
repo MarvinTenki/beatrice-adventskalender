@@ -1,6 +1,6 @@
-import { ICONS, DECOR } from './icons.js?v=9';
-import { audio, sfx } from './audio.js?v=9';
-import { smashScene } from './smash.js?v=9';
+import { ICONS, DECOR } from './icons.js?v=10';
+import { audio, sfx } from './audio.js?v=10';
+import { smashScene } from './smash.js?v=10';
 
 const YEAR = 2026, MONTH = 11; // Dezember
 const ORDER = [7, 15, 2, 21, 11, 4, 18, 9, 24, 13, 1, 20, 5, 16, 10, 23, 3, 12, 19, 8, 22, 14, 6, 17];

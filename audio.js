@@ -1,6 +1,7 @@
 // Musik & Klänge – alles live im Browser erzeugt (Web Audio), keine Audiodateien.
-// Spieluhr-Arrangements gemeinfreier Weihnachtslieder: Jingle Bells (1857),
-// We Wish You a Merry Christmas (traditionell), Stille Nacht (1818).
+// Spieluhr-Arrangements gemeinfreier Weihnachtslieder: Jingle Bells (1857), We Wish You a Merry Christmas,
+// Stille Nacht (1818), Morgen kommt der Weihnachtsmann, Deck the Halls, O Tannenbaum (Volksweise),
+// Leise rieselt der Schnee (Ebel, †1905), Kling, Glöckchen (19. Jh.), Lasst uns froh und munter sein (Volksweise).
 
 const NOTE = (n) => {
   const m = n.match(/^([A-G])(#|b)?(\d)$/);
@@ -9,8 +10,10 @@ const NOTE = (n) => {
 };
 const CHORDS = {
   C: ['C3', 'E4', 'G4'], F: ['F2', 'A3', 'C4'], G: ['G2', 'B3', 'D4'],
-  D: ['D3', 'F#4', 'A4'], E: ['E3', 'G#4', 'B4'], Am: ['A2', 'C4', 'E4']
+  D: ['D3', 'F#4', 'A4'], E: ['E3', 'G#4', 'B4'], Am: ['A2', 'C4', 'E4'], Em: ['E3', 'G4', 'B4']
 };
+
+const twice = (str) => `${str} ${str}`;
 
 function parse(song) {
   const mel = []; let t = 0;
@@ -46,9 +49,9 @@ const SONGS = [
   },
   {
     name: 'We Wish You a Merry Christmas', bpm: 132, oct: 2,
-    mel: `G4:1 C5:1 C5:0.5 D5:0.5 C5:0.5 B4:0.5 A4:1 A4:1 A4:1 D5:1 D5:0.5 E5:0.5 D5:0.5 C5:0.5 B4:1 G4:1 G4:1
-          E5:1 E5:0.5 F5:0.5 E5:0.5 D5:0.5 C5:1 A4:1 G4:0.5 G4:0.5 A4:1 D5:1 B4:1 C5:3`,
-    chords: 'r:1 C:3 F:3 D:3 G:3 E:3 Am:3 G:3 C:3'
+    mel: twice(`G4:1 C5:1 C5:0.5 D5:0.5 C5:0.5 B4:0.5 A4:1 A4:1 A4:1 D5:1 D5:0.5 E5:0.5 D5:0.5 C5:0.5 B4:1 G4:1 G4:1
+          E5:1 E5:0.5 F5:0.5 E5:0.5 D5:0.5 C5:1 A4:1 G4:0.5 G4:0.5 A4:1 D5:1 B4:1 C5:3`),
+    chords: twice('r:1 C:3 F:3 D:3 G:3 E:3 Am:3 G:3 C:3')
   },
   {
     name: 'Stille Nacht', bpm: 84, oct: 2,
@@ -70,6 +73,34 @@ const SONGS = [
           G4:1.5 F4:0.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 D4:0.5 E4:0.5 F4:0.5 D4:0.5 E4:1.5 D4:0.5 C4:1 B3:1 C4:2
           G4:1.5 F4:0.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 A4:0.5 A4:0.5 A4:0.5 A4:0.5 G4:1.5 F4:0.5 E4:1 D4:1 C4:2`,
     chords: `C:4 C:4 G:4 C:4 C:4 C:4 G:4 C:4 C:4 C:4 F:4 G:2 C:2`
+  },
+  {
+    name: 'O Tannenbaum', bpm: 96, oct: 2,
+    mel: twice(`C4:0.5 F4:0.75 F4:0.25 F4:1.5 G4:0.5 A4:0.75 A4:0.25 A4:1.5 A4:0.5 G4:0.5 A4:0.5 Bb4:1 E4:1 G4:1 F4:1 r:0.5
+          C5:0.5 C5:0.5 A4:0.5 D5:1.5 C5:0.5 C5:0.75 Bb4:0.25 Bb4:1.5 Bb4:0.5 Bb4:0.5 G4:0.5 C5:1.5 Bb4:0.5 Bb4:0.75 A4:0.25 A4:1 r:0.5
+          C4:0.5 F4:0.75 F4:0.25 F4:1.5 G4:0.5 A4:0.75 A4:0.25 A4:1.5 A4:0.5 G4:0.5 A4:0.5 Bb4:1 E4:1 G4:1 F4:2`),
+    chords: twice('r:0.5 F:3 F:3 C:3 C:1 F:2 F:3 C:3 C:3 F:3 F:3 F:3 C:3 C:1 F:2')
+  },
+  {
+    name: 'Leise rieselt der Schnee', bpm: 100, oct: 2,
+    mel: twice(`B4:2 B4:1 A4:1 B4:1 A4:1 G4:5 r:1 G4:2 E4:1 G4:1 F#4:1 E4:1 D4:5 r:1
+          A4:1 G#4:1 A4:1 C5:1 B4:1 A4:1 G4:5 r:1 A4:1.5 E4:0.5 E4:1 F#4:1 E4:1 F#4:1 G4:5 r:1`),
+    chords: twice('G:3 D:3 G:6 C:6 G:6 D:3 D:3 Em:6 Am:3 D:3 G:6')
+  },
+  {
+    name: 'Kling, Glöckchen', bpm: 100, oct: 2, bells: true,
+    mel: twice(`G4:1 E4:0.5 F4:0.5 G4:0.25 A4:0.25 G4:0.25 A4:0.25 G4:1 F4:1 D4:0.5 G4:0.5 E4:2
+          D4:0.5 D4:0.5 E4:0.5 C4:0.5 E4:1 D4:1 F4:0.5 F4:0.5 G4:0.5 D4:0.5 F4:1 E4:1
+          D4:0.5 D4:0.5 E4:0.5 F#4:0.5 G4:1 D4:1 E4:0.5 A4:0.5 G4:0.5 F#4:0.5 A4:1 G4:1
+          G4:1 E4:0.5 F4:0.5 G4:0.25 A4:0.25 G4:0.25 A4:0.25 G4:1 F4:1 D4:0.5 G4:0.5 C4:2`),
+    chords: twice('C:2 C:2 G:2 C:2 G:1 C:1 C:1 G:1 G:2 G:1 C:1 G:1 D:1 G:2 Am:1 D:1 D:1 G:1 C:2 C:2 G:2 C:2')
+  },
+  {
+    name: 'Lasst uns froh und munter sein', bpm: 128, oct: 2, bells: true,
+    mel: twice(`G4:1 G4:1 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:1 E4:1 E4:2 F4:1 F4:1 F4:0.5 G4:0.5 F4:0.5 E4:0.5 D4:1 D4:1 D4:2
+          C4:1 D4:1 E4:1 F4:1 G4:0.5 A4:0.5 G4:0.5 A4:0.5 G4:2 C5:1 G4:1 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:1 D4:1 G4:2
+          C5:1 G4:1 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:1 D4:1 C4:2`),
+    chords: twice('C:4 C:4 G:4 G:4 C:4 C:4 C:4 G:2 C:2 C:4 G:2 C:2')
   }
 ].map(parse);
 export const SONG_NAMES = SONGS.map((s) => s.name);
