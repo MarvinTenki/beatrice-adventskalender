@@ -1,5 +1,5 @@
-import { ICONS, DECOR } from './icons.js?v=5';
-import { audio, sfx } from './audio.js?v=5';
+import { ICONS, DECOR } from './icons.js?v=6';
+import { audio, sfx } from './audio.js?v=6';
 
 const YEAR = 2026, MONTH = 11; // Dezember
 const ORDER = [7, 15, 2, 21, 11, 4, 18, 9, 24, 13, 1, 20, 5, 16, 10, 23, 3, 12, 19, 8, 22, 14, 6, 17];
@@ -28,33 +28,69 @@ const saveOpened = () => openStore.set(K_OPEN, JSON.stringify([...opened]));
 
 // ---------- Ton ----------
 audio.setEnabled(keyStore.get(K_SOUND) !== 'off');
-const SPEAKER_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-const SPEAKER_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-const soundBtn = document.createElement('button');
-soundBtn.className = 'sound-btn';
-soundBtn.dataset.sfx = '1';
-function paintSound() {
-  soundBtn.innerHTML = audio.enabled ? SPEAKER_ON : SPEAKER_OFF;
-  soundBtn.setAttribute('aria-label', audio.enabled ? 'Musik und Töne ausschalten' : 'Musik und Töne einschalten');
-  soundBtn.classList.toggle('off', !audio.enabled);
-  soundBtn.classList.toggle('waiting', audio.enabled && !audio.unlocked);
+const ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5.5" width="4" height="13" rx="1.2" fill="currentColor"/><rect x="13.5" y="5.5" width="4" height="13" rx="1.2" fill="currentColor"/></svg>';
+const ICON_NEXT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 6v12l8.5-6z" fill="currentColor"/><rect x="15.5" y="6" width="3" height="12" rx="1" fill="currentColor"/></svg>';
+const radio = document.createElement('div');
+radio.className = 'radio';
+radio.setAttribute('role', 'region');
+radio.setAttribute('aria-label', 'Weihnachtsradio');
+radio.innerHTML = `
+  <button class="radio-toggle" data-sfx="1"></button>
+  <div class="radio-info">
+    <span class="radio-label">Weihnachtsradio <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>
+    <span class="radio-title"><span class="radio-marquee"></span></span>
+  </div>
+  <button class="radio-next" data-sfx="1" aria-label="Nächstes Lied">${ICON_NEXT}</button>`;
+const rToggle = radio.querySelector('.radio-toggle'), rTitle = radio.querySelector('.radio-marquee');
+function paintRadio() {
+  const playing = audio.enabled && audio.unlocked && audio.playing;
+  radio.classList.toggle('on', playing);
+  radio.classList.toggle('off', !audio.enabled);
+  radio.classList.toggle('waiting', audio.enabled && !audio.unlocked);
+  rToggle.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+  rToggle.setAttribute('aria-label', playing ? 'Musik pausieren' : 'Musik abspielen');
+  const text = !audio.enabled ? 'Radio ist aus – tippen zum Einschalten' : !audio.unlocked ? 'Einmal tippen – dann läuft Musik ♪' : (audio.title ? `Jetzt läuft: ${audio.title}` : 'Gleich geht’s los …');
+  if (rTitle.textContent !== text) {
+    rTitle.textContent = text;
+    rTitle.classList.remove('scroll');
+    requestAnimationFrame(() => {
+      const box = rTitle.parentElement;
+      const over = rTitle.scrollWidth - box.clientWidth;
+      if (over > 4) { rTitle.style.setProperty('--shift', `-${over + 16}px`); rTitle.classList.add('scroll'); }
+    });
+  }
 }
-soundBtn.addEventListener('click', () => {
-  audio.setEnabled(!audio.enabled);
-  keyStore.set(K_SOUND, audio.enabled ? 'on' : 'off');
-  paintSound();
-  if (audio.enabled) { sfx.tap(); toast('Musik an ♪'); } else toast('Musik aus');
+rToggle.addEventListener('click', () => {
+  if (justUnlocked) { justUnlocked = false; setTimeout(paintRadio, 60); return; }
+  if (!audio.unlocked) audio.unlock();
+  const turnOn = !(audio.enabled && audio.playing);
+  audio.setEnabled(turnOn);
+  keyStore.set(K_SOUND, turnOn ? 'on' : 'off');
+  if (turnOn) sfx.tap();
+  setTimeout(paintRadio, 60);
 });
-document.body.appendChild(soundBtn);
-paintSound();
+radio.querySelector('.radio-next').addEventListener('click', () => {
+  if (justUnlocked) { justUnlocked = false; setTimeout(paintRadio, 60); return; }
+  if (!audio.enabled) { audio.setEnabled(true); keyStore.set(K_SOUND, 'on'); }
+  if (!audio.unlocked) audio.unlock(); else audio.next();
+  sfx.tap();
+  setTimeout(paintRadio, 60);
+});
+audio.onChange(paintRadio);
+document.body.appendChild(radio);
+paintRadio();
+audio.tryAutoStart();
 
 // Jeder Tipp: Funkeln + (falls nötig) Ton entsperren + Klick-Ton
+let justUnlocked = false;
 document.addEventListener('pointerdown', (e) => {
   if (!audio.unlocked && audio.unlock()) {
-    paintSound();
+    justUnlocked = true; setTimeout(() => { justUnlocked = false; }, 800);
+    paintRadio();
     if (audio.enabled && !keyStore.get(K_HINT)) {
       keyStore.set(K_HINT, '1');
-      setTimeout(() => toast('♪ Musik an – oben links kannst du sie ausschalten.'), 600);
+      setTimeout(() => toast('♪ Das Weihnachtsradio läuft – oben links kannst du es steuern.'), 900);
     }
   }
   sparkle(e.clientX, e.clientY);
@@ -82,7 +118,7 @@ const loadingLine = () => LOADING[Math.floor(Math.random() * LOADING.length)];
 const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const b64e = (u8) => btoa(String.fromCharCode(...u8));
 const norm = (s) => s.normalize('NFC').toLowerCase().replace(/\s+/g, '');
-let enc = null, doors = {};
+let enc = null, doors = {}, KEY = null, intro = null;
 
 async function deriveRaw(pass) {
   const base = await crypto.subtle.importKey('raw', te.encode(norm(pass)), 'PBKDF2', false, ['deriveBits']);
@@ -94,6 +130,13 @@ async function decrypt(key, box) {
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(box.iv) }, key, b64d(box.ct));
   return JSON.parse(td.decode(pt));
 }
+const photoCache = {};
+async function photoUrl(src) {
+  if (photoCache[src]) return photoCache[src];
+  const buf = new Uint8Array(await fetch(src).then((r) => r.arrayBuffer()));
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, KEY, buf.slice(12));
+  return (photoCache[src] = URL.createObjectURL(new Blob([pt], { type: 'image/jpeg' })));
+}
 async function tryRaw(raw) {
   try {
     const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
@@ -102,6 +145,8 @@ async function tryRaw(raw) {
   } catch { return null; }
 }
 async function unlockWith(key) {
+  KEY = key;
+  try { intro = enc.intro ? await decrypt(key, enc.intro) : null; } catch { intro = null; }
   const entries = await Promise.all(Object.entries(enc.doors).map(async ([day, box]) => [day, await decrypt(key, box)]));
   doors = Object.fromEntries(entries.map(([d, v]) => [+d, v]));
 }
@@ -135,7 +180,7 @@ async function boot() {
   if (!key) return renderGate();
   await unlockWith(key);
   renderMain();
-  handleDeepLink();
+  afterUnlock();
 }
 
 function renderGate() {
@@ -167,7 +212,7 @@ function renderGate() {
     keyStore.set(K_KEY, JSON.stringify({ salt: enc.salt, k: b64e(raw) }));
     await unlockWith(key);
     renderMain();
-    handleDeepLink();
+    afterUnlock();
   });
 }
 
@@ -322,6 +367,16 @@ function cardHtml(day, d) {
   parts.push(p(`<div class="card-icon">${ICONS[d.icon] || ICONS.gift}</div>`));
   parts.push(p(`<p class="kicker">Türchen ${day} · ${esc(d.kicker || '')}</p>`));
   parts.push(p(`<h2>${esc(d.title)}</h2>`));
+  if (d.photos?.length) {
+    const rot = [-7, 6, -3, 4];
+    parts.push(p(`<div class="collage" aria-label="${esc(d.photosTitle || 'Fotos')}">
+      ${d.photosTitle ? `<p class="collage-title">${esc(d.photosTitle)}</p>` : ''}
+      <div class="polaroids n${d.photos.length}">${d.photos.map((ph, k) => `
+        <figure class="polaroid" style="--r:${rot[k % rot.length]}deg;--k:${k}" data-src="${esc(ph.src)}" data-cap="${esc(ph.caption || '')}">
+          <span class="tape"></span><span class="ph"><img alt="${esc(ph.caption || 'Foto')}"></span>
+          <figcaption>${esc(ph.caption || '')}</figcaption>
+        </figure>`).join('')}</div></div>`));
+  }
   if (d.meta) parts.push(p(`<p class="meta">${esc(d.meta)}</p>`));
   if (d.amount) parts.push(p(`<p class="amount">${esc(d.amount)}</p>`));
   if (d.text) parts.push(p(`<p class="lead">${esc(d.text)}</p>`));
@@ -360,6 +415,9 @@ function showDoor(day, animate) {
   document.body.appendChild(ov);
   document.body.style.overflow = 'hidden';
   requestAnimationFrame(() => ov.classList.add('show'));
+  ov.querySelectorAll('.polaroid').forEach(async (f) => {
+    try { const url = await photoUrl(f.dataset.src); const img = f.querySelector('img'); img.onload = () => f.classList.add('loaded'); img.src = url; } catch { f.classList.add('failed'); }
+  });
 
   const close = () => {
     sfx.close();
@@ -374,6 +432,8 @@ function showDoor(day, animate) {
     if (e.target === ov || e.target.closest('[data-close]')) return close();
     const c = e.target.closest('[data-copy]');
     if (c) copy(c.dataset.copy);
+    const f = e.target.closest('.polaroid.loaded');
+    if (f) lightbox(f.querySelector('img').src, f.dataset.cap);
   });
 
   if (!animate) return;
@@ -395,6 +455,15 @@ function showDoor(day, animate) {
     if (levelUp) setTimeout(() => sfx.levelUp(), reduced ? 400 : 5500);
     if (levelUp) setTimeout(() => toast(opened.size === 24 ? 'Bestrebung abgeschlossen: Adventsmeisterin!' : `Bestrebung: Stufe ${Math.floor(opened.size / 6) + 1} freigeschaltet!`), reduced ? 400 : 5600);
   }, { once: true });
+}
+
+function lightbox(src, cap) {
+  const lb = document.createElement('div');
+  lb.className = 'lightbox';
+  lb.innerHTML = `<figure><img src="${src}" alt=""><figcaption>${esc(cap)}</figcaption></figure>`;
+  lb.addEventListener('click', () => { lb.classList.remove('show'); setTimeout(() => lb.remove(), 250); });
+  document.body.appendChild(lb);
+  requestAnimationFrame(() => lb.classList.add('show'));
 }
 
 async function copy(text) {
@@ -481,6 +550,71 @@ function tick() {
   }
   raf = parts.length ? requestAnimationFrame(tick) : 0;
   if (!raf) ctx.clearRect(0, 0, innerWidth, innerHeight);
+}
+
+// ---------- Begrüßung (nur beim ersten Öffnen) ----------
+const K_INTRO = 'bea-advent-intro';
+function afterUnlock() {
+  const force = params.has('intro');
+  if (intro && (force || !openStore.get(K_INTRO))) showIntro(() => handleDeepLink());
+  else handleDeepLink();
+}
+const heartSvg = `<svg viewBox="0 0 120 108" aria-hidden="true">
+  <path d="M60 104C30 82 4 62 4 34 4 16 18 4 34 4c11 0 20 6 26 15C66 10 75 4 86 4c16 0 30 12 30 30 0 28-26 48-56 70z" fill="#A3242F"/>
+  <path d="M60 94C34 75 13 58 13 35 13 22 23 13 34 13c10 0 18 6 22 15l4 8 4-8c4-9 12-15 22-15 11 0 21 9 21 22 0 23-21 40-47 59z" fill="none" stroke="#F3EDE1" stroke-width="2" stroke-dasharray="4 4" stroke-linecap="round"/>
+  <circle cx="38" cy="32" r="7" fill="#C7473F" opacity=".7"/></svg>`;
+function showIntro(done) {
+  const lines = intro.lines || [];
+  const el = document.createElement('div');
+  el.className = 'intro';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'Begrüßung');
+  let flakes = '';
+  for (let i = 0; i < 46; i++) {
+    flakes += `<i style="left:${(Math.random() * 100).toFixed(1)}%;--s:${(2 + Math.random() * 5).toFixed(1)}px;--t:${(7 + Math.random() * 9).toFixed(1)}s;--d:-${(Math.random() * 14).toFixed(1)}s;--x:${(Math.random() * 40 - 20).toFixed(0)}px"></i>`;
+  }
+  el.innerHTML = `
+    <div class="snow" aria-hidden="true">${flakes}</div>
+    <div class="intro-inner">
+      <div class="intro-heart">${heartSvg}</div>
+      ${lines.map((l, i) => `<p class="intro-line ${i === 0 ? 'first' : ''}">${esc(l)}</p>`).join('')}
+      <p class="intro-line sign">${esc(intro.signature || '')}</p>
+      <button class="btn gold intro-go" data-sfx="1">Zu deinem Kalender</button>
+      <p class="intro-skip">Tippen, um alles zu sehen</p>
+    </div>`;
+  document.body.appendChild(el);
+  document.body.style.overflow = 'hidden';
+  requestAnimationFrame(() => el.classList.add('show'));
+  const items = [...el.querySelectorAll('.intro-line')];
+  const btn = el.querySelector('.intro-go');
+  let i = 0, timer = null, finished = false;
+  const step = () => {
+    if (i < items.length) {
+      items[i].classList.add('in');
+      if (i === 0) sfx.mood();
+      i++;
+      timer = setTimeout(step, reduced ? 200 : (i === 1 ? 1600 : 2200));
+    } else finish();
+  };
+  const finish = () => {
+    if (finished) return;
+    finished = true; clearTimeout(timer);
+    items.forEach((it) => it.classList.add('in'));
+    el.classList.add('done');
+    setTimeout(() => btn.classList.add('in'), reduced ? 0 : 500);
+  };
+  timer = setTimeout(step, reduced ? 100 : 1400);
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('.intro-go')) {
+      openStore.set(K_INTRO, '1');
+      sfx.success();
+      el.classList.add('leave');
+      document.body.style.overflow = '';
+      setTimeout(() => { el.remove(); burst(innerWidth / 2, innerHeight / 3); done && done(); }, reduced ? 0 : 700);
+      return;
+    }
+    if (!finished) finish();
+  });
 }
 
 // ---------- Hilfen ----------

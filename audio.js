@@ -37,7 +37,7 @@ function parse(song) {
 
 const SONGS = [
   {
-    bpm: 112, oct: 1, bells: true,
+    name: 'Jingle Bells', bpm: 112, oct: 1, bells: true,
     mel: `E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:0.5 E5:4
           F5:1 F5:1 F5:1.5 F5:0.5 F5:1 E5:1 E5:1 E5:0.5 E5:0.5 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2
           E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:0.5 E5:4
@@ -45,21 +45,45 @@ const SONGS = [
     chords: 'C:4 C:4 C:4 C:4 F:4 C:4 D:4 G:4 C:4 C:4 C:4 C:4 F:4 C:4 G:4 C:4'
   },
   {
-    bpm: 132, oct: 2,
+    name: 'We Wish You a Merry Christmas', bpm: 132, oct: 2,
     mel: `G4:1 C5:1 C5:0.5 D5:0.5 C5:0.5 B4:0.5 A4:1 A4:1 A4:1 D5:1 D5:0.5 E5:0.5 D5:0.5 C5:0.5 B4:1 G4:1 G4:1
           E5:1 E5:0.5 F5:0.5 E5:0.5 D5:0.5 C5:1 A4:1 G4:0.5 G4:0.5 A4:1 D5:1 B4:1 C5:3`,
     chords: 'r:1 C:3 F:3 D:3 G:3 E:3 Am:3 G:3 C:3'
   },
   {
-    bpm: 84, oct: 2,
+    name: 'Stille Nacht', bpm: 84, oct: 2,
     mel: `G4:1.5 A4:0.5 G4:1 E4:3 G4:1.5 A4:0.5 G4:1 E4:3 D5:2 D5:1 B4:3 C5:2 C5:1 G4:3
           A4:2 A4:1 C5:1.5 B4:0.5 A4:1 G4:1.5 A4:0.5 G4:1 E4:3 A4:2 A4:1 C5:1.5 B4:0.5 A4:1 G4:1.5 A4:0.5 G4:1 E4:3
           D5:2 D5:1 F5:1.5 D5:0.5 B4:1 C5:3 E5:3 C5:1.5 G4:0.5 E4:1 G4:1.5 F4:0.5 D4:1 C4:6`,
     chords: 'C:3 C:3 C:3 C:3 G:3 G:3 C:3 C:3 F:3 F:3 C:3 C:3 F:3 F:3 C:3 C:3 G:3 G:3 C:3 C:3 C:3 G:3 C:6'
+  },
+  {
+    name: 'Morgen kommt der Weihnachtsmann', bpm: 104, oct: 2, bells: true,
+    mel: `C4:1 C4:1 G4:1 G4:1 A4:1 A4:1 G4:2 F4:1 F4:1 E4:1 E4:1 D4:1 D4:1 C4:2
+          G4:1 G4:1 F4:1 F4:1 E4:1 E4:1 D4:2 G4:1 G4:1 F4:1 F4:1 E4:1 E4:1 D4:2
+          C4:1 C4:1 G4:1 G4:1 A4:1 A4:1 G4:2 F4:1 F4:1 E4:1 E4:1 D4:1 D4:1 C4:2`,
+    chords: `C:4 F:2 C:2 F:2 C:2 G:2 C:2 C:2 F:2 C:2 G:2 C:2 F:2 C:2 G:2 C:4 F:2 C:2 F:2 C:2 G:2 C:2`
+  },
+  {
+    name: 'Deck the Halls', bpm: 120, oct: 2,
+    mel: `G4:1.5 F4:0.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 D4:0.5 E4:0.5 F4:0.5 D4:0.5 E4:1.5 D4:0.5 C4:1 B3:1 C4:2
+          G4:1.5 F4:0.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 D4:0.5 E4:0.5 F4:0.5 D4:0.5 E4:1.5 D4:0.5 C4:1 B3:1 C4:2
+          G4:1.5 F4:0.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 A4:0.5 A4:0.5 A4:0.5 A4:0.5 G4:1.5 F4:0.5 E4:1 D4:1 C4:2`,
+    chords: `C:4 C:4 G:4 C:4 C:4 C:4 G:4 C:4 C:4 C:4 F:4 G:2 C:2`
   }
 ].map(parse);
+export const SONG_NAMES = SONGS.map((s) => s.name);
 
 let ctx = null, master, musicBus, sfxBus, verbSend, noise;
+let musicNodes = [], queue = [], listeners = [], announceTimer = null;
+function nextIndex() {
+  if (!queue.length) {
+    queue = SONGS.map((_, i) => i).sort(() => Math.random() - 0.5);
+    if (queue[0] === songIdx && queue.length > 1) queue.push(queue.shift());
+  }
+  return queue.shift();
+}
+function emit() { listeners.forEach((f) => { try { f({ title: cur ? cur.name : '', playing }); } catch { /* egal */ } }); }
 let enabled = true, unlocked = false, playing = false, timer = null;
 let cur, songIdx = 0, songStart = 0, iMel = 0, iAcc = 0, iBell = 0;
 
@@ -103,6 +127,7 @@ function tone(f, t, { type = 'sine', peak = 0.2, decay = 0.8, bus = sfxBus, verb
   o.connect(g).connect(bus);
   if (verb) g.connect(verbSend);
   o.start(t); o.stop(t + decay + 0.1);
+  if (bus === musicBus) { musicNodes.push({ o, end: t + decay + 0.1 }); if (musicNodes.length > 400) musicNodes = musicNodes.filter((n) => n.end > ctx.currentTime); }
 }
 function musicBox(f, t, dur, bus = musicBus, vol = 0.22) {
   const decay = Math.max(0.7, Math.min(2.2, dur + 0.9));
@@ -120,11 +145,14 @@ function shaker(t, vol = 0.035, bus = musicBus, decay = 0.07) {
   const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7000;
   const g = ctx.createGain(); env(g, t, vol, decay, 0.002);
   s.connect(hp).connect(g).connect(bus); s.start(t, Math.random() * 0.3); s.stop(t + decay + 0.05);
+  if (bus === musicBus) musicNodes.push({ o: s, end: t + decay + 0.05 });
 }
 
 // ---------- Musik-Planer ----------
 function startSong(at) {
   cur = SONGS[songIdx]; songStart = at; iMel = 0; iAcc = 0; iBell = 0;
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(emit, Math.max(0, (at - ctx.currentTime) * 1000));
 }
 function tick() {
   if (!ctx || !playing) return;
@@ -139,19 +167,26 @@ function tick() {
     const e = cur.bells[iBell++]; shaker(songStart + e.t * spb, e.accent ? 0.04 : 0.022);
   }
   const end = songStart + cur.len * spb + 2.8;
-  if (end < horizon) { songIdx = (songIdx + 1) % SONGS.length; startSong(end); }
+  if (end < horizon) { songIdx = nextIndex(); startSong(end); }
 }
 function startMusic() {
   if (!ctx || playing || !enabled) return;
   playing = true;
   musicBus.gain.cancelScheduledValues(ctx.currentTime);
   musicBus.gain.setTargetAtTime(0.42, ctx.currentTime, 0.6);
+  songIdx = nextIndex();
   startSong(ctx.currentTime + 0.25);
   timer = setInterval(tick, 120); tick();
 }
 function stopMusic() {
-  playing = false; clearInterval(timer);
+  playing = false; clearInterval(timer); clearTimeout(announceTimer);
   if (ctx) { musicBus.gain.cancelScheduledValues(ctx.currentTime); musicBus.gain.setTargetAtTime(0, ctx.currentTime, 0.08); }
+  emit();
+}
+function silenceScheduled() {
+  const t = ctx.currentTime;
+  musicNodes.forEach((n) => { if (n.end > t) { try { n.o.stop(t + 0.05); } catch { /* schon gestoppt */ } } });
+  musicNodes = [];
 }
 
 // ---------- Effekte ----------
@@ -194,7 +229,27 @@ export const audio = {
     const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0);
     unlocked = true;
     if (enabled) startMusic();
+    emit();
     return true;
+  },
+  get title() { return cur ? cur.name : ''; },
+  get playing() { return playing; },
+  onChange(f) { listeners.push(f); },
+  // nächstes Lied (zufällig)
+  next() {
+    if (!ctx || !playing) return;
+    silenceScheduled();
+    songIdx = nextIndex();
+    startSong(ctx.currentTime + 0.35);
+  },
+  // Versuch, ohne Tipp zu starten (klappt z. B. bei installierten Apps auf Android)
+  tryAutoStart() {
+    if (!enabled) return;
+    init();
+    if (!ctx) return;
+    ctx.resume().then(() => {
+      if (ctx.state === 'running' && !unlocked) { unlocked = true; startMusic(); emit(); }
+    }).catch(() => {});
   },
   pause() { if (ctx && ctx.state === 'running') ctx.suspend(); },
   resume() { if (ctx && unlocked && enabled) ctx.resume(); }
