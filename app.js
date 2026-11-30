@@ -1,4 +1,4 @@
-import { ICONS, DECOR } from './icons.js?v=3';
+import { ICONS, DECOR } from './icons.js?v=4';
 
 const YEAR = 2026, MONTH = 11; // Dezember
 const ORDER = [7, 15, 2, 21, 11, 4, 18, 9, 24, 13, 1, 20, 5, 16, 10, 23, 3, 12, 19, 8, 22, 14, 6, 17];
@@ -38,6 +38,8 @@ function todayDay() {
   return n.getFullYear() === YEAR && n.getMonth() === MONTH && n.getDate() <= 24 ? n.getDate() : null;
 }
 const fmtDate = (day) => `${day}. Dezember`;
+const LOADING = ['Retikuliere Splines …', 'Backe Lebkuchen …', 'Wickle Geschenke ein …', 'Poliere Weihnachtskugeln …', 'Füttere die Rentiere …', 'Stricke Pullover …'];
+const loadingLine = () => LOADING[Math.floor(Math.random() * LOADING.length)];
 
 // ---------- Krypto ----------
 const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -69,7 +71,7 @@ async function unlockWith(key) {
 
 // ---------- Start ----------
 async function boot() {
-  app.innerHTML = '<div class="loading">Einen Moment …</div>';
+  app.innerHTML = `<div class="loading"><span class="spin">${ICONS.ornamentRed}</span>${loadingLine()}</div>`;
   if (!window.crypto?.subtle) {
     app.innerHTML = '<div class="gate"><h1>Hoppla</h1><p>Bitte öffne den Kalender über die normale https-Adresse.</p></div>';
     return;
@@ -115,7 +117,7 @@ function renderGate() {
   const form = app.querySelector('form'), err = app.querySelector('.err'), btn = form.querySelector('button');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    btn.disabled = true; btn.textContent = 'Zauber wirkt …'; err.textContent = '';
+    btn.disabled = true; btn.textContent = loadingLine(); err.textContent = '';
     const raw = await deriveRaw(form.zw.value);
     const key = await tryRaw(raw);
     if (!key) {
@@ -172,8 +174,12 @@ function renderMain() {
       <h1>Beatrice!</h1>
       <p class="sub">Dein Sims-Adventskalender 2026</p>
       <div class="need">
-        <div class="need-row"><span class="need-label">Vorfreude</span><div class="need-bar"><span></span></div></div>
+        <p class="need-title">Bedürfnisse</p>
+        <div class="need-row"><span class="need-label">Beschenkt</span><div class="need-bar"><span data-need="gift"></span></div></div>
+        <div class="need-row"><span class="need-label">Festtagslaune</span><div class="need-bar"><span data-need="mood"></span></div></div>
+        <div class="need-row"><span class="need-label">Geduld</span><div class="need-bar"><span data-need="patience"></span></div></div>
         <p class="need-text"></p>
+        <div class="aspiration"><span class="asp-ico">${ICONS.star}</span><span><b>Bestrebung: Adventsmeisterin</b><small class="asp-text"></small></span></div>
       </div>
     </header>
     <div class="status"></div>
@@ -205,8 +211,17 @@ function renderGrid() {
 
 function updateStatus() {
   const count = opened.size;
-  const bar = app.querySelector('.need-bar span');
-  if (bar) requestAnimationFrame(() => { bar.style.width = `${Math.max(4, (count / 24) * 100)}%`; });
+  const n0 = now();
+  const dayNo = n0 < unlockDate(1) ? 0 : (todayDay() ?? 24);
+  const levels = { gift: Math.max(4, (count / 24) * 100), mood: Math.max(8, (dayNo / 24) * 100), patience: Math.max(8, 100 - (dayNo / 24) * 92) };
+  requestAnimationFrame(() => app.querySelectorAll('[data-need]').forEach((b) => {
+    const v = levels[b.dataset.need];
+    b.style.width = `${v}%`;
+    b.classList.toggle('low', b.dataset.need === 'patience' && v < 30);
+  }));
+  const stage = Math.min(4, Math.floor(count / 6) + 1);
+  const asp = app.querySelector('.asp-text');
+  if (asp) asp.textContent = count === 24 ? 'Geschafft – alle 4 Stufen erreicht!' : `Stufe ${stage} von 4 · noch ${6 - (count % 6)} ${6 - (count % 6) === 1 ? 'Türchen' : 'Türchen'} bis zur nächsten Stufe`;
   const nt = app.querySelector('.need-text');
   if (nt) nt.textContent = count === 0 ? 'Noch kein Türchen geöffnet' : count === 24 ? 'Alle 24 Türchen geöffnet!' : `${count} von 24 Türchen geöffnet`;
 
@@ -261,6 +276,8 @@ function cardHtml(day, d) {
   let i = 0;
   const p = (html) => html.replace(/^<(\w+)/, (m, tag) => `<${tag} style="--i:${i++}"`);
   const parts = [];
+  const price = d.type === 'gold' ? 'Geschenk' : d.type === 'drop' ? '0 Moola' : 'Gratis';
+  parts.push(p(`<span class="price-tag">${price}</span>`));
   parts.push(p(`<div class="card-icon">${ICONS[d.icon] || ICONS.gift}</div>`));
   parts.push(p(`<p class="kicker">Türchen ${day} · ${esc(d.kicker || '')}</p>`));
   parts.push(p(`<h2>${esc(d.title)}</h2>`));
@@ -323,13 +340,16 @@ function showDoor(day, animate) {
   leaf.addEventListener('click', () => {
     if (stage.classList.contains('swing')) return;
     stage.classList.add('swing');
+    const before = Math.floor(opened.size / 6);
     opened.add(day); saveOpened(); renderGrid();
+    const levelUp = Math.floor(opened.size / 6) > before;
     setTimeout(() => {
       const r = stage.getBoundingClientRect();
       burst(r.left + r.width / 2, r.top + 90);
     }, reduced ? 0 : 380);
     setTimeout(() => stage.classList.add('revealed'), reduced ? 0 : 520);
     setTimeout(() => moodlet(d), reduced ? 200 : 1300);
+    if (levelUp) setTimeout(() => toast(opened.size === 24 ? 'Bestrebung abgeschlossen: Adventsmeisterin!' : `Bestrebung: Stufe ${Math.floor(opened.size / 6) + 1} freigeschaltet!`), reduced ? 400 : 5600);
   }, { once: true });
 }
 

@@ -1,6 +1,6 @@
 // Offline-Unterstützung: App-Hülle aus dem Cache, Türchen-Inhalte immer frisch vom Netz.
-const V = 'advent-v3';
-const SHELL = ['./', 'index.html', 'style.css?v=3', 'app.js?v=3', 'icons.js?v=3', 'manifest.webmanifest',
+const V = 'advent-v4';
+const SHELL = ['./', 'index.html', 'style.css?v=4', 'app.js?v=4', 'icons.js?v=4', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.svg'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
