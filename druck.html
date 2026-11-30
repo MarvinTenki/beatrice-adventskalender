@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Anhänger zum Ausdrucken</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --pine: #2E4A3B; --wine: #7A1E2A; --muted: #6E655A; --gold: #C7A464; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Nunito', system-ui, sans-serif; color: #2B2722; background: #e9e4da; }
+    .controls { max-width: 210mm; margin: 20px auto; padding: 16px 18px; background: #FBF8F2; border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+    .controls h1 { font-family: 'Fraunces', serif; color: var(--pine); margin: 0 0 6px; font-size: 24px; }
+    .controls p { margin: 0 0 10px; color: var(--muted); line-height: 1.45; font-size: 14px; }
+    .controls form { display: flex; gap: 8px; flex-wrap: wrap; }
+    .controls input { flex: 1; min-width: 200px; font: inherit; padding: 10px 12px; border-radius: 10px; border: 2px solid #d8cfbf; }
+    .controls button { font: inherit; font-weight: 800; border: 0; border-radius: 10px; padding: 10px 16px; background: var(--pine); color: #FBF8F2; cursor: pointer; }
+    .err { color: #A3242F; font-weight: 800; }
+    .sheet { width: 210mm; min-height: 297mm; margin: 0 auto 20px; background: #fff; padding: 8mm; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+    .tags { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 46mm; gap: 0; }
+    .tag { position: relative; margin: 1.2mm; border: .35mm dashed #b9ae9c; border-radius: 4mm; display: flex; flex-direction: column; align-items: center; padding-top: 6.5mm; overflow: hidden; }
+    .tag::before { content: ''; position: absolute; top: 2.2mm; left: 50%; width: 3mm; height: 3mm; margin-left: -1.5mm; border-radius: 50%; border: .35mm solid #b9ae9c; }
+    .tag .lbl { font-size: 6.5pt; letter-spacing: .6pt; text-transform: uppercase; color: var(--muted); font-weight: 800; }
+    .tag .num { font-family: 'Fraunces', serif; font-weight: 700; font-size: 20pt; line-height: 1; color: var(--pine); margin: .3mm 0 1mm; }
+    .tag.gold .num { color: var(--wine); }
+    .tag .qr { width: 19mm; height: 19mm; }
+    .tag .qr svg { width: 100%; height: 100%; display: block; }
+    .tag .motif { position: absolute; width: 8mm; height: 8mm; right: 2mm; bottom: 2mm; opacity: .9; }
+    .tag .motif2 { position: absolute; width: 7mm; height: 7mm; left: 2mm; bottom: 2mm; opacity: .55; }
+    .tag svg { display: block; width: 100%; height: 100%; }
+    .start { width: 105mm; margin: 4mm auto 0; border: .35mm dashed #b9ae9c; border-radius: 5mm; padding: 8mm 8mm 7mm; text-align: center; }
+    .start .hello { font-family: 'Fraunces', serif; font-style: italic; color: #5E7A5F; font-size: 13pt; margin: 0; }
+    .start h2 { font-family: 'Fraunces', serif; color: var(--pine); font-size: 24pt; margin: 0 0 3mm; line-height: 1; }
+    .start p { font-size: 9.5pt; line-height: 1.45; margin: 0 0 3mm; }
+    .start ol { text-align: left; font-size: 9.5pt; line-height: 1.5; padding-left: 5mm; margin: 0 0 4mm; }
+    .start .zw { display: inline-block; font-family: 'Fraunces', serif; font-weight: 700; font-size: 14pt; color: var(--wine); border: .4mm solid var(--gold); border-radius: 3mm; padding: 1.5mm 4mm; margin: 1mm 0 4mm; }
+    .start .qr { width: 34mm; height: 34mm; margin: 0 auto 3mm; }
+    .start .qr svg { width: 100%; height: 100%; }
+    .start small { color: var(--muted); font-size: 8pt; }
+    .orn { width: 14mm; height: 14mm; margin: 0 auto 1mm; }
+    @page { size: A4 portrait; margin: 0; }
+    @media print {
+      body { background: #fff; }
+      .controls { display: none; }
+      .sheet { box-shadow: none; margin: 0; page-break-after: always; }
+      .sheet:last-child { page-break-after: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <h1>24 Anhänger für den Strumpf</h1>
+    <p>Seite 1: die 24 Anhänger mit QR-Code zum jeweiligen Türchen. Seite 2: die Startkarte mit Zauberwort.
+      Auf A4 drucken (Skalierung 100 %, „Ränder: keine“), ausschneiden, lochen – fertig.</p>
+    <form><input name="zw" placeholder="Zauberwort" autocomplete="off"><button>Anhänger erzeugen</button><button type="button" id="print" hidden>Drucken</button></form>
+    <p class="err" id="err"></p>
+  </div>
+  <div id="out"></div>
+  <script src="vendor/qrcode.js"></script>
+  <script type="module">
+    import { ICONS } from './icons.js?v=3';
+    const base = new URL('./', location.href).href;
+    const norm = (s) => s.normalize('NFC').toLowerCase().replace(/\s+/g, '');
+    const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+    const MOTIFS = ['star', 'cone', 'ornamentRed', 'candycane', 'mitten', 'gingerbread', 'bell', 'gift', 'wreath', 'tree'];
+    const form = document.querySelector('form'), err = document.getElementById('err'), out = document.getElementById('out');
+
+    function qr(text) {
+      const q = qrcode(0, 'M'); q.addData(text); q.make();
+      return q.createSvgTag({ margin: 0, scalable: true });
+    }
+    async function check(pass) {
+      const enc = await fetch('doors.enc.json', { cache: 'no-cache' }).then((r) => r.json());
+      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(norm(pass)), 'PBKDF2', false, ['deriveBits']);
+      const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b64d(enc.salt), iterations: enc.iterations, hash: 'SHA-256' }, base, 256);
+      const key = await crypto.subtle.importKey('raw', bits, 'AES-GCM', false, ['decrypt']);
+      try {
+        await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(enc.check.iv) }, key, b64d(enc.check.ct));
+        const doors = {};
+        for (const [d, box] of Object.entries(enc.doors)) {
+          const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(box.iv) }, key, b64d(box.ct));
+          doors[d] = JSON.parse(new TextDecoder().decode(pt));
+        }
+        return doors;
+      } catch { return null; }
+    }
+    async function render(pass) {
+      err.textContent = 'Erzeuge …';
+      const doors = await check(pass);
+      if (!doors) { err.textContent = 'Das Zauberwort passt nicht.'; return; }
+      err.textContent = '';
+      const zw = encodeURIComponent(pass.trim());
+      let tags = '';
+      for (let day = 1; day <= 24; day++) {
+        const m = MOTIFS[day % MOTIFS.length], m2 = MOTIFS[(day + 4) % MOTIFS.length];
+        tags += `<div class="tag ${doors[day]?.type === 'gold' ? 'gold' : ''}">
+          <span class="lbl">Türchen</span><span class="num">${day}</span>
+          <div class="qr">${qr(`${base}?tuer=${day}#zw=${zw}`)}</div>
+          <span class="motif">${ICONS[m]}</span><span class="motif2">${ICONS[m2]}</span></div>`;
+      }
+      out.innerHTML = `
+        <section class="sheet"><div class="tags">${tags}</div></section>
+        <section class="sheet">
+          <div class="start">
+            <div class="orn">${ICONS.ornamentRed}</div>
+            <p class="hello">Sul Sul,</p><h2>Beatrice!</h2>
+            <p>Das ist dein Sims-Adventskalender. Jeden Tag ziehst du einen Anhänger aus dem Strumpf und öffnest das passende Türchen.</p>
+            <ol>
+              <li>QR-Code unten scannen.</li>
+              <li>Die Seite zum Home-Bildschirm hinzufügen – dann ist sie deine App.</li>
+              <li>Falls nach dem Zauberwort gefragt wird:</li>
+            </ol>
+            <div class="zw">${pass.trim().replace(/[<>&]/g, '')}</div>
+            <div class="qr">${qr(`${base}#zw=${zw}`)}</div>
+            <small>Ab dem 1. Dezember geht jeden Tag ein Türchen auf.</small>
+          </div>
+        </section>`;
+      document.getElementById('print').hidden = false;
+    }
+    form.addEventListener('submit', (e) => { e.preventDefault(); if (form.zw.value.trim()) render(form.zw.value); });
+    document.getElementById('print').addEventListener('click', () => print());
+    const h = new URLSearchParams(location.hash.slice(1)).get('zw');
+    if (h) { form.zw.value = h; history.replaceState(null, '', location.pathname); render(h); }
+  </script>
+</body>
+</html>
