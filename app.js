@@ -1,4 +1,5 @@
-import { ICONS, DECOR } from './icons.js?v=4';
+import { ICONS, DECOR } from './icons.js?v=5';
+import { audio, sfx } from './audio.js?v=5';
 
 const YEAR = 2026, MONTH = 11; // Dezember
 const ORDER = [7, 15, 2, 21, 11, 4, 18, 9, 24, 13, 1, 20, 5, 16, 10, 23, 3, 12, 19, 8, 22, 14, 6, 17];
@@ -21,9 +22,45 @@ function makeStore(kind) {
 }
 const keyStore = makeStore('localStorage');
 const openStore = PREVIEW ? makeStore('sessionStorage') : keyStore;
-const K_KEY = 'bea-advent-key', K_OPEN = 'bea-advent-opened';
+const K_KEY = 'bea-advent-key', K_OPEN = 'bea-advent-opened', K_SOUND = 'bea-advent-sound', K_HINT = 'bea-advent-soundhint';
 let opened = new Set(JSON.parse(openStore.get(K_OPEN) || '[]'));
 const saveOpened = () => openStore.set(K_OPEN, JSON.stringify([...opened]));
+
+// ---------- Ton ----------
+audio.setEnabled(keyStore.get(K_SOUND) !== 'off');
+const SPEAKER_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const SPEAKER_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const soundBtn = document.createElement('button');
+soundBtn.className = 'sound-btn';
+soundBtn.dataset.sfx = '1';
+function paintSound() {
+  soundBtn.innerHTML = audio.enabled ? SPEAKER_ON : SPEAKER_OFF;
+  soundBtn.setAttribute('aria-label', audio.enabled ? 'Musik und Töne ausschalten' : 'Musik und Töne einschalten');
+  soundBtn.classList.toggle('off', !audio.enabled);
+  soundBtn.classList.toggle('waiting', audio.enabled && !audio.unlocked);
+}
+soundBtn.addEventListener('click', () => {
+  audio.setEnabled(!audio.enabled);
+  keyStore.set(K_SOUND, audio.enabled ? 'on' : 'off');
+  paintSound();
+  if (audio.enabled) { sfx.tap(); toast('Musik an ♪'); } else toast('Musik aus');
+});
+document.body.appendChild(soundBtn);
+paintSound();
+
+// Jeder Tipp: Funkeln + (falls nötig) Ton entsperren + Klick-Ton
+document.addEventListener('pointerdown', (e) => {
+  if (!audio.unlocked && audio.unlock()) {
+    paintSound();
+    if (audio.enabled && !keyStore.get(K_HINT)) {
+      keyStore.set(K_HINT, '1');
+      setTimeout(() => toast('♪ Musik an – oben links kannst du sie ausschalten.'), 600);
+    }
+  }
+  sparkle(e.clientX, e.clientY);
+  const el = e.target.closest('button, a, input, .door');
+  if (el && !el.closest('[data-sfx]')) sfx.tap();
+}, { capture: true, passive: true });
 
 // ---------- Datum ----------
 function now() {
@@ -123,8 +160,10 @@ function renderGate() {
     if (!key) {
       btn.disabled = false; btn.textContent = 'Öffnen';
       err.textContent = 'Hmm, das war nicht ganz richtig. Nochmal?';
+      sfx.locked();
       return;
     }
+    sfx.success();
     keyStore.set(K_KEY, JSON.stringify({ salt: enc.salt, k: b64e(raw) }));
     await unlockWith(key);
     renderMain();
@@ -203,7 +242,7 @@ function renderGrid() {
     const inner = isOpen
       ? `<span class="icon">${ICONS[d.icon] || ICONS.gift}</span><span class="n">${day}</span>`
       : `<span class="n">${day}</span><span class="deco">${ICONS[DECOR[day % DECOR.length]]}</span>${unlocked ? '' : lockSvg}`;
-    return `<button class="${cls}" data-day="${day}" aria-label="${esc(label)}">${inner}</button>`;
+    return `<button class="${cls}" data-day="${day}" data-sfx="1" aria-label="${esc(label)}">${inner}</button>`;
   }).join('');
   grid.querySelectorAll('.door').forEach((b) => b.addEventListener('click', () => onDoor(+b.dataset.day, b)));
   updateStatus();
@@ -266,9 +305,11 @@ function renderInstallHint() {
 function onDoor(day, el) {
   if (!isUnlocked(day)) {
     el?.classList.remove('shake'); void el?.offsetWidth; el?.classList.add('shake');
+    sfx.locked();
     toast(`Pssst … Türchen ${day} geht erst am ${fmtDate(day)} auf.`);
     return;
   }
+  sfx.door();
   showDoor(day, !opened.has(day));
 }
 
@@ -286,13 +327,13 @@ function cardHtml(day, d) {
   if (d.text) parts.push(p(`<p class="lead">${esc(d.text)}</p>`));
   if (d.type === 'gold') {
     parts.push(d.code
-      ? p(`<div class="code"><span>${esc(d.code)}</span><button class="btn gold" data-copy="${esc(d.code)}">Kopieren</button></div>`)
+      ? p(`<div class="code"><span>${esc(d.code)}</span><button class="btn gold" data-copy="${esc(d.code)}" data-sfx="1">Kopieren</button></div>`)
       : p(`<div class="code pending"><span>Der Code ist noch auf dem Weg – Marvin trägt ihn rechtzeitig ein.</span></div>`));
   }
   if (d.steps?.length) parts.push(p(`<ol class="steps">${d.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>`));
   const acts = [];
   if (d.link) acts.push(`<a class="btn ${d.type === 'gold' ? 'gold' : ''}" href="${esc(d.link)}" target="_blank" rel="noopener">${esc(d.linkLabel || 'Öffnen')}</a>`);
-  acts.push('<button class="btn ghost" data-close>Zurück zum Kalender</button>');
+  acts.push('<button class="btn ghost" data-close data-sfx="1">Zurück zum Kalender</button>');
   parts.push(p(`<div class="actions">${acts.join('')}</div>`));
   if (d.note) parts.push(p(`<p class="note">${esc(d.note)}</p>`));
   return `<article class="card ${d.type}">${parts.join('')}</article>`;
@@ -309,10 +350,10 @@ function showDoor(day, animate) {
   ov.setAttribute('aria-modal', 'true');
   ov.setAttribute('aria-label', `Türchen ${day}`);
   ov.innerHTML = `
-    <button class="close-x" aria-label="Schließen" data-close>×</button>
+    <button class="close-x" aria-label="Schließen" data-close data-sfx="1">×</button>
     <div class="stage ${animate ? 'anim' : ''}">
       ${cardHtml(day, d)}
-      ${animate ? `<button class="leaf ${d.type === 'gold' ? 'gold' : ''}" aria-label="Türchen ${day} aufmachen">
+      ${animate ? `<button class="leaf ${d.type === 'gold' ? 'gold' : ''}" data-sfx="1" aria-label="Türchen ${day} aufmachen">
         <span class="ribbon"></span><span class="ribbon-h"></span><span class="bowwrap">${bowSvg}</span>
         <span class="n">${day}</span><span class="knob"></span><span class="hint">Zum Öffnen tippen</span></button>` : ''}
     </div>`;
@@ -321,6 +362,7 @@ function showDoor(day, animate) {
   requestAnimationFrame(() => ov.classList.add('show'));
 
   const close = () => {
+    sfx.close();
     ov.classList.remove('show');
     document.body.style.overflow = '';
     setTimeout(() => ov.remove(), 260);
@@ -340,6 +382,7 @@ function showDoor(day, animate) {
   leaf.addEventListener('click', () => {
     if (stage.classList.contains('swing')) return;
     stage.classList.add('swing');
+    sfx.open();
     const before = Math.floor(opened.size / 6);
     opened.add(day); saveOpened(); renderGrid();
     const levelUp = Math.floor(opened.size / 6) > before;
@@ -348,12 +391,14 @@ function showDoor(day, animate) {
       burst(r.left + r.width / 2, r.top + 90);
     }, reduced ? 0 : 380);
     setTimeout(() => stage.classList.add('revealed'), reduced ? 0 : 520);
-    setTimeout(() => moodlet(d), reduced ? 200 : 1300);
+    setTimeout(() => { moodlet(d); sfx.mood(); }, reduced ? 200 : 1300);
+    if (levelUp) setTimeout(() => sfx.levelUp(), reduced ? 400 : 5500);
     if (levelUp) setTimeout(() => toast(opened.size === 24 ? 'Bestrebung abgeschlossen: Adventsmeisterin!' : `Bestrebung: Stufe ${Math.floor(opened.size / 6) + 1} freigeschaltet!`), reduced ? 400 : 5600);
   }, { once: true });
 }
 
 async function copy(text) {
+  sfx.copy();
   try { await navigator.clipboard.writeText(text); toast('Code kopiert!'); }
   catch {
     const span = document.querySelector('.code span');
@@ -400,6 +445,19 @@ function burst(x, y) {
   }
   if (!raf) raf = requestAnimationFrame(tick);
 }
+function sparkle(x, y) {
+  if (reduced || !Number.isFinite(x)) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  if (cv.width !== innerWidth * dpr) { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const colors = ['#C7A464', '#E8D7AE', '#A3242F', '#5E7A5F'];
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2 + Math.random() * 0.4, sp = 1.6 + Math.random() * 2.6;
+    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3,
+      s: 2.2 + Math.random() * 2.6, shape: i % 3 ? 'star' : 'rect', c: colors[i % colors.length], life: 0, max: 26 + Math.random() * 16, g: 0.06 });
+  }
+  if (!raf) raf = requestAnimationFrame(tick);
+}
 function star(s) {
   ctx.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -412,7 +470,7 @@ function tick() {
   ctx.clearRect(0, 0, innerWidth, innerHeight);
   parts = parts.filter((p) => p.life < p.max && p.y < innerHeight + 40);
   for (const p of parts) {
-    p.life++; p.vy += 0.2; p.vx *= 0.985; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+    p.life++; p.vy += p.g ?? 0.2; p.vx *= 0.985; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
     ctx.globalAlpha = Math.min(1, (p.max - p.life) / 25);
     ctx.fillStyle = p.c; ctx.strokeStyle = p.c;
@@ -438,7 +496,11 @@ function handleDeepLink() {
   if (t >= 1 && t <= 24) setTimeout(() => onDoor(t, app.querySelector(`.door[data-day="${t}"]`)), 350);
 }
 
-document.addEventListener('visibilitychange', () => { if (!document.hidden && Object.keys(doors).length) renderGrid(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { audio.pause(); return; }
+  audio.resume();
+  if (Object.keys(doors).length) renderGrid();
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 boot();
