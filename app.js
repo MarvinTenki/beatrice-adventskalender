@@ -253,7 +253,7 @@ function renderMain() {
   app.innerHTML = `
     ${PREVIEW ? `<div class="preview-banner">Vorschau${params.get('datum') ? ' für den ' + params.get('datum') : ''} – nichts wird gespeichert</div>` : ''}
     <header class="hero">
-      <button class="reset-btn" aria-label="Zurücksetzen">Reset</button>
+      <button class="reset-btn" aria-label="Zurücksetzen"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.75" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12.4 1.6v3.3H9.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Reset</button>
       ${branch()}
       <p class="hello">Sul Sul,</p>
       <h1>Beatrice!</h1>

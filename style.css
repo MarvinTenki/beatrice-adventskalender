@@ -251,7 +251,7 @@ button { font: inherit; color: inherit; }
 /* ---------- Weihnachtsradio ---------- */
 .radio {
   position: fixed; z-index: 110; top: calc(10px + env(safe-area-inset-top)); left: max(10px, calc(50% - 270px));
-  width: min(270px, calc(100vw - 84px)); display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 5px;
+  width: min(270px, calc(100vw - 112px)); display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 5px;
   background: rgba(30, 51, 40, .94); color: var(--paper); border-radius: 999px; box-shadow: 0 8px 22px -8px rgba(0, 0, 0, .55);
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }
@@ -344,10 +344,14 @@ button { font: inherit; color: inherit; }
 
 /* ---------- Reset ---------- */
 .reset-btn {
-  position: absolute; z-index: 3; top: calc(16px + env(safe-area-inset-top)); right: 12px; border: 0; background: transparent;
-  font-size: 10.5px; font-weight: 700; letter-spacing: .4px; color: var(--muted); opacity: .45; padding: 6px 4px; cursor: pointer;
+  position: absolute; z-index: 3; top: calc(17px + env(safe-area-inset-top)); right: 10px;
+  display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px 0 9px; border-radius: 999px;
+  background: rgba(251, 248, 242, .95); border: 1px solid rgba(46, 74, 59, .25); color: var(--pine);
+  font: 800 12px/1 var(--sans); letter-spacing: .3px; box-shadow: 0 4px 12px -6px rgba(0, 0, 0, .35); cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.reset-btn:hover, .reset-btn:focus-visible { opacity: .9; }
+.reset-btn svg { width: 14px; height: 14px; flex: none; }
+.reset-btn:active { transform: scale(.95); }
 .sheet-bg { position: fixed; inset: 0; z-index: 130; background: rgba(10, 18, 14, .55); display: flex; align-items: flex-end; justify-content: center; opacity: 0; transition: opacity .25s; }
 .sheet-bg.show { opacity: 1; }
 .sheet { width: 100%; max-width: 520px; background: var(--paper); border-radius: 22px 22px 0 0; padding: 20px 18px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; transform: translateY(30px); transition: transform .3s cubic-bezier(.2, 1.2, .4, 1); }
