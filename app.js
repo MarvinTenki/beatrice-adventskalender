@@ -1,5 +1,5 @@
-import { ICONS, DECOR } from './icons.js?v=6';
-import { audio, sfx } from './audio.js?v=6';
+import { ICONS, DECOR } from './icons.js?v=7';
+import { audio, sfx } from './audio.js?v=7';
 
 const YEAR = 2026, MONTH = 11; // Dezember
 const ORDER = [7, 15, 2, 21, 11, 4, 18, 9, 24, 13, 1, 20, 5, 16, 10, 23, 3, 12, 19, 8, 22, 14, 6, 17];
@@ -253,6 +253,7 @@ function renderMain() {
   app.innerHTML = `
     ${PREVIEW ? `<div class="preview-banner">Vorschau${params.get('datum') ? ' für den ' + params.get('datum') : ''} – nichts wird gespeichert</div>` : ''}
     <header class="hero">
+      <button class="reset-btn" aria-label="Zurücksetzen">Reset</button>
       ${branch()}
       <p class="hello">Sul Sul,</p>
       <h1>Beatrice!</h1>
@@ -272,6 +273,34 @@ function renderMain() {
     <footer class="foot"><span class="bye">Dag Dag – bis morgen!</span>Mit Liebe gebastelt von Marvin</footer>`;
   renderGrid();
   renderInstallHint();
+  app.querySelector('.reset-btn').addEventListener('click', resetSheet);
+}
+
+function resetSheet() {
+  const bg = document.createElement('div');
+  bg.className = 'sheet-bg';
+  bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Zurücksetzen">
+    <h3>Zurücksetzen</h3>
+    <p>Nur nötig, wenn etwas nicht richtig funktioniert.</p>
+    <button class="btn" data-r="intro">Begrüßung noch einmal zeigen</button>
+    <button class="btn ghost" data-r="all">Alles zurücksetzen<small>Türchen wieder zu, Zauberwort neu eingeben</small></button>
+    <button class="btn ghost" data-r="cancel">Abbrechen</button></div>`;
+  document.body.appendChild(bg);
+  requestAnimationFrame(() => bg.classList.add('show'));
+  const close = () => { bg.classList.remove('show'); setTimeout(() => bg.remove(), 250); };
+  bg.addEventListener('click', (e) => {
+    const r = e.target.closest('[data-r]')?.dataset.r;
+    if (e.target === bg || r === 'cancel') return close();
+    if (r === 'intro') {
+      openStore.del(K_INTRO); keyStore.del(K_INTRO);
+      close();
+      if (intro) setTimeout(() => showIntro(() => {}), 260);
+    }
+    if (r === 'all') {
+      [keyStore, openStore].forEach((st) => [K_KEY, K_OPEN, K_INTRO, K_SOUND, K_HINT].forEach((k) => st.del(k)));
+      location.replace(location.pathname + (PREVIEW ? '?vorschau' : ''));
+    }
+  });
 }
 
 function renderGrid() {
@@ -380,6 +409,10 @@ function cardHtml(day, d) {
   if (d.meta) parts.push(p(`<p class="meta">${esc(d.meta)}</p>`));
   if (d.amount) parts.push(p(`<p class="amount">${esc(d.amount)}</p>`));
   if (d.text) parts.push(p(`<p class="lead">${esc(d.text)}</p>`));
+  if (d.quote) {
+    const qt = d.quote.text.startsWith('„') ? d.quote.text : `„${d.quote.text}“`;
+    parts.push(p(`<blockquote class="wisdom"><span class="wisdom-label">Weisheit des Tages</span><p>${esc(qt)}</p><cite>${esc(d.quote.by)}</cite></blockquote>`));
+  }
   if (d.type === 'gold') {
     parts.push(d.code
       ? p(`<div class="code"><span>${esc(d.code)}</span><button class="btn gold" data-copy="${esc(d.code)}" data-sfx="1">Kopieren</button></div>`)
